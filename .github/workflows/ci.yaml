@@ -11,9 +11,9 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - name: golangci-lint
-        uses: reviewdog/action-golangci-lint@v2.10
+        uses: reviewdog/action-golangci-lint@v2.10.2
         with:
           go_version_file: go.mod
           reporter: github-pr-review
@@ -23,8 +23,8 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - run: go test ./... -short -v -coverprofile=./coverage.txt -race -vet=off
@@ -34,7 +34,7 @@ jobs:
           file: ./coverage.txt
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage.txt
           path: coverage.txt
