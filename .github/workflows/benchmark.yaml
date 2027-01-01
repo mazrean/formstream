@@ -11,8 +11,8 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - name: Run benchmark
@@ -24,7 +24,7 @@ jobs:
             echo "EOF"
           } >> $GITHUB_OUTPUT
         id: bench
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         id: artifact
         with:
           name: profile
