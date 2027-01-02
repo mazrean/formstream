@@ -1,0 +1,67 @@
+# 外の人の PR を、close/reopen せずに手で検査する。
+# 別の人のコードを動かすので、secrets・environment・cache・artifact は使わない。
+# cache の汚染を防ぐため、既定の枝では動かさない(別の枝を選んで実行する)。
+name: Manual PR CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+        type: string
+      sha:
+        description: 確認した head の commit (40 桁、省略可)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+run-name: "Manual PR CI #${{ inputs.pr }}"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate inputs
+        env:
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::既定の枝では実行できません。別の枝を選んでください"; exit 1
+          fi
+          [[ "$PR" =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::PR 番号は数字だけです"; exit 1; }
+          [[ -z "$SHA" || "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha は 40 桁の 16 進です"; exit 1; }
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/pull/${{ inputs.pr }}/head
+          persist-credentials: false
+          fetch-depth: 0  # lint の差分比較に使う
+
+      - name: Show and verify commit
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          echo "Checked out $actual" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ -z "$SHA" || "$SHA" == "$actual" ]] || { echo "::error::head が指定の commit と違います"; exit 1; }
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Test
+        run: go test ./... -short -v -race -vet=off
+
+      - name: Lint
+        # 既存の指摘では落とさない(CI の reviewdog と同じく、追加分だけ)
+        env:
+          BASE: origin/${{ github.event.repository.default_branch }}
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run --new-from-merge-base="$BASE"
